@@ -1,6 +1,5 @@
 "use client";
 
-import { useState, useEffect } from "react";
 import { portfolioData } from "@/data/config";
 import BorderGlow from "@/components/BorderGlow";
 import TrueFocus from "@/components/TrueFocus";
@@ -8,13 +7,22 @@ import TrueFocus from "@/components/TrueFocus";
 export default function Hero({ onDiscover }: { onDiscover?: () => void }) {
   return (
     <section className="relative w-full h-screen overflow-hidden bg-black text-white">
+      {/* Background Spline 3D Model (via iframe to prevent WASM panic) */}
       <div 
         className="absolute inset-0 z-0 pointer-events-none" 
         style={{ 
           clipPath: 'polygon(0 0, 100% 0, 100% calc(100% - 60px), calc(100% - 160px) calc(100% - 60px), calc(100% - 160px) 100%, 0 100%)'
         }}
       >
-        <div className="w-full h-full bg-gradient-to-br from-base-950 to-black opacity-80" />
+        <iframe 
+          key="spline-hero-qBDdiOfrW1PVwPlvuqgYqxDR-Egb"
+          src="https://my.spline.design/theeternalarc-qBDdiOfrW1PVwPlvuqgYqxDR-Egb/" 
+          frameBorder="0" 
+          width="100%" 
+          height="100%" 
+          loading="lazy"
+          style={{ border: 'none', background: 'transparent', pointerEvents: 'none' }}
+        />
       </div>
 
       {/* Animated Portfolio Name (TrueFocus) */}
