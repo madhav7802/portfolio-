@@ -30,14 +30,6 @@ const LightPillar = ({
   const [webGLSupported, setWebGLSupported] = useState(true);
 
   useEffect(() => {
-    const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
-    if (!gl) {
-      setWebGLSupported(false);
-    }
-  }, []);
-
-  useEffect(() => {
     if (!containerRef.current || !webGLSupported) return;
 
     const container = containerRef.current;
@@ -60,9 +52,9 @@ const LightPillar = ({
       low: { iterations: 24, waveIterations: 1, pixelRatio: 0.5, precision: 'mediump', stepMultiplier: 1.5 },
       medium: { iterations: 40, waveIterations: 2, pixelRatio: 0.65, precision: 'mediump', stepMultiplier: 1.2 },
       high: {
-        iterations: 80,
-        waveIterations: 4,
-        pixelRatio: Math.min(window.devicePixelRatio, 2),
+        iterations: 60,
+        waveIterations: 3,
+        pixelRatio: Math.min(window.devicePixelRatio, 1.5),
         precision: 'highp',
         stepMultiplier: 1.0
       }
@@ -80,8 +72,8 @@ const LightPillar = ({
         stencil: false,
         depth: false
       });
-    } catch (error) {
-      setWebGLSupported(false);
+    } catch {
+      queueMicrotask(() => setWebGLSupported(false));
       return;
     }
 
@@ -223,6 +215,7 @@ const LightPillar = ({
     const mesh = new THREE.Mesh(geometry, material);
     scene.add(mesh);
 
+    let cachedRect = container.getBoundingClientRect();
     let mouseMoveTimeout = null;
     const handleMouseMove = event => {
       if (!interactive) return;
@@ -230,9 +223,8 @@ const LightPillar = ({
       mouseMoveTimeout = window.setTimeout(() => {
         mouseMoveTimeout = null;
       }, 16);
-      const rect = container.getBoundingClientRect();
-      const x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-      const y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+      const x = ((event.clientX - cachedRect.left) / cachedRect.width) * 2 - 1;
+      const y = -((event.clientY - cachedRect.top) / cachedRect.height) * 2 + 1;
       mouseRef.current.set(x, y);
     };
 
@@ -243,9 +235,13 @@ const LightPillar = ({
     let lastTime = performance.now();
     const targetFPS = effectiveQuality === 'low' ? 30 : 60;
     const frameTime = 1000 / targetFPS;
+    let isDisposed = false;
 
     const animate = currentTime => {
-      if (!materialRef.current || !rendererRef.current || !sceneRef.current || !cameraRef.current) return;
+      if (isDisposed || document.hidden || !materialRef.current || !rendererRef.current || !sceneRef.current || !cameraRef.current) {
+        rafRef.current = null;
+        return;
+      }
 
       const deltaTime = currentTime - lastTime;
 
@@ -261,7 +257,23 @@ const LightPillar = ({
 
       rafRef.current = requestAnimationFrame(animate);
     };
-    rafRef.current = requestAnimationFrame(animate);
+    if (!document.hidden) {
+      rafRef.current = requestAnimationFrame(animate);
+    }
+
+    const handleVisibilityChange = () => {
+      if (isDisposed) return;
+      if (document.hidden) {
+        if (rafRef.current) {
+          cancelAnimationFrame(rafRef.current);
+          rafRef.current = null;
+        }
+      } else if (rafRef.current === null) {
+        lastTime = performance.now();
+        rafRef.current = requestAnimationFrame(animate);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     let resizeTimeout = null;
     const handleResize = () => {
@@ -271,6 +283,7 @@ const LightPillar = ({
 
       resizeTimeout = window.setTimeout(() => {
         if (!rendererRef.current || !materialRef.current || !containerRef.current) return;
+        cachedRect = containerRef.current.getBoundingClientRect();
         const newWidth = containerRef.current.clientWidth;
         const newHeight = containerRef.current.clientHeight;
         rendererRef.current.setSize(newWidth, newHeight);
@@ -281,7 +294,11 @@ const LightPillar = ({
     window.addEventListener('resize', handleResize, { passive: true });
 
     return () => {
+      isDisposed = true;
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('resize', handleResize);
+      if (mouseMoveTimeout) clearTimeout(mouseMoveTimeout);
+      if (resizeTimeout) clearTimeout(resizeTimeout);
       if (interactive) {
         container.removeEventListener('mousemove', handleMouseMove);
       }
@@ -305,6 +322,7 @@ const LightPillar = ({
       geometryRef.current = null;
       rafRef.current = null;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [webGLSupported, quality]);
 
   useEffect(() => {

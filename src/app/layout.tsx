@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, Outfit } from "next/font/google";
+import { preconnect } from "react-dom";
 import "./globals.css";
 
 const inter = Inter({
@@ -22,6 +23,8 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  preconnect("https://prod.spline.design", { crossOrigin: "anonymous" });
+
   return (
     <html
       lang="en"

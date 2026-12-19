@@ -25,6 +25,7 @@ export default function CareerPage() {
           noiseIntensity={0.5}
           pillarRotation={0}
           interactive={true}
+          quality="medium"
           mixBlendMode="screen"
         />
       </div>

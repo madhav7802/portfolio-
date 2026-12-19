@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { AnimatePresence, motion } from "motion/react";
 import { portfolioData } from "@/data/config";
 import Hero from "@/sections/Hero";
 import BorderGlow from "@/components/BorderGlow";
 import SplashCursor from "@/components/SplashCursor";
+import AchievementsModal from "@/components/AchievementsModal";
 
 // InfiniteMenu uses canvas/gl-matrix, which relies on window/document.
 // We must dynamically import it with ssr: false to prevent hydration errors.
@@ -21,8 +22,9 @@ const InfiniteMenu = dynamic<any>(() => import("@/components/InfiniteMenu"), {
 
 export default function Home() {
   const [currentPage, setCurrentPage] = useState<1 | 2>(1);
+  const [showAchievements, setShowAchievements] = useState(false);
 
-  const menuItems = [
+  const menuItems = useMemo(() => [
     {
       image: "/aboutme.jpg", 
       link: "/about",
@@ -39,7 +41,7 @@ export default function Home() {
       title: "Career Journey",
       description: (
         <span className="flex flex-col gap-2">
-          <span>Explore my professional timeline and the impact I've made.</span>
+          <span>Explore my professional timeline and the impact I&apos;ve made.</span>
         </span>
       ),
     },
@@ -67,7 +69,7 @@ export default function Home() {
     },
     {
       image: "/contact.jpg", 
-      link: `mailto:${portfolioData.email}`,
+      link: "/contact",
       title: "Let's Connect",
       description: (
         <span className="flex flex-col gap-2">
@@ -76,7 +78,7 @@ export default function Home() {
         </span>
       ),
     }
-  ];
+  ], []);
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-start overflow-hidden bg-base-950 relative">
@@ -84,6 +86,8 @@ export default function Home() {
         RAINBOW_MODE={false} 
         COLOR="#ffffff" 
         BACK_COLOR={{ r: 0, g: 0, b: 0 }} 
+        DYE_RESOLUTION={256}
+        PRESSURE_ITERATIONS={12}
         DENSITY_DISSIPATION={4.5} 
         VELOCITY_DISSIPATION={2.5}
       />
@@ -97,7 +101,11 @@ export default function Home() {
             transition={{ duration: 0.8, ease: "easeInOut" }}
             className="w-full h-screen absolute inset-0"
           >
-            <Hero onDiscover={() => setCurrentPage(2)} />
+            <Hero
+              onDiscover={() => setCurrentPage(2)}
+              onOpenAchievements={() => setShowAchievements(true)}
+              isAchievementsOpen={showAchievements}
+            />
           </motion.div>
         )}
 
@@ -137,6 +145,12 @@ export default function Home() {
               </div>
             </section>
           </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showAchievements && (
+          <AchievementsModal onClose={() => setShowAchievements(false)} />
         )}
       </AnimatePresence>
     </main>

@@ -7,10 +7,24 @@ import { motion } from "motion/react";
 import { portfolioData } from "@/data/config";
 import BorderGlow from "@/components/BorderGlow";
 import SplashCursor from "@/components/SplashCursor";
+import FloatingLines from "@/components/FloatingLines";
 
 export default function AboutPage() {
   return (
     <main className="min-h-screen bg-base-950 text-base-100 overflow-x-hidden relative selection:bg-accent-500/30">
+      {/* FloatingLines Background */}
+      <div className="fixed inset-0 z-0 opacity-35 pointer-events-none">
+        <FloatingLines
+          enabledWaves={["top", "middle", "bottom"]}
+          lineCount={[8, 12, 16]}
+          lineDistance={[8, 6, 4]}
+          bendRadius={5.0}
+          bendStrength={-0.5}
+          interactive={true}
+          parallax={true}
+        />
+      </div>
+
       <SplashCursor 
         RAINBOW_MODE={false} 
         COLOR="#ffffff" 
@@ -44,26 +58,61 @@ export default function AboutPage() {
 
       <div className="max-w-5xl mx-auto px-6 py-32 relative z-10">
         
-        {/* Header */}
+        {/* Header / About Me Profile */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, ease: "easeOut" }}
-          className="mb-24 text-center"
+          className="mb-24 flex flex-col md:flex-row items-center justify-center gap-10 md:gap-14"
         >
-          <h1 className="text-4xl md:text-6xl font-heading font-black tracking-tight text-white mb-6 uppercase">
-            About <span className="text-transparent bg-clip-text bg-gradient-to-r from-accent-400 to-accent-600">Me</span>
-          </h1>
-          <p className="text-base-400 font-mono text-sm md:text-base max-w-2xl mx-auto tracking-widest leading-relaxed">
-            {portfolioData.bio}
-          </p>
-          <div className="flex justify-center gap-6 mt-8">
-            <a href={portfolioData.github} target="_blank" rel="noreferrer" className="text-accent-400 font-mono text-sm border-b border-accent-500/30 hover:border-accent-400 pb-1 transition-colors">
-              [ GitHub ]
-            </a>
-            <a href={portfolioData.linkedin} target="_blank" rel="noreferrer" className="text-accent-400 font-mono text-sm border-b border-accent-500/30 hover:border-accent-400 pb-1 transition-colors">
-              [ LinkedIn ]
-            </a>
+          {/* Passport Photo Frame */}
+          <div className="shrink-0">
+            <BorderGlow
+              edgeSensitivity={25}
+              glowColor="40 80 80"
+              backgroundColor="transparent"
+              borderRadius={0}
+              glowRadius={24}
+              glowIntensity={0.85}
+              coneSpread={20}
+              animated={true}
+              colors={['#c084fc', '#f472b6', '#38bdf8']}
+            >
+              <div className="bg-base-900/90 border border-base-800 p-2">
+                <div className="relative w-40 md:w-48 aspect-[3/4] overflow-hidden bg-base-950">
+                  <Image
+                    src="/about-passport.jpg"
+                    alt={`${portfolioData.name} passport photo`}
+                    fill
+                    priority
+                    sizes="(max-width: 768px) 160px, 192px"
+                    className="object-cover object-top"
+                  />
+                </div>
+                <div className="pt-2 pb-0.5 flex items-center justify-between font-mono text-[10px] tracking-widest text-base-400 uppercase">
+                  <span>{portfolioData.role}</span>
+                  <span className="text-accent-400">3:4</span>
+                </div>
+              </div>
+            </BorderGlow>
+          </div>
+
+          {/* Bio & Links */}
+          <div className="text-center md:text-left max-w-xl">
+            <h1 className="text-4xl md:text-6xl font-heading font-black tracking-tight text-white mb-6 uppercase">
+              About <span className="text-transparent bg-clip-text bg-gradient-to-r from-accent-400 to-accent-600">Me</span>
+            </h1>
+            <p className="text-base-400 font-mono text-sm md:text-base tracking-widest leading-relaxed">
+              {portfolioData.bio}
+            </p>
+            <div className="flex justify-center md:justify-start gap-6 mt-8">
+              <a href={portfolioData.github} target="_blank" rel="noreferrer" className="text-accent-400 font-mono text-sm border-b border-accent-500/30 hover:border-accent-400 pb-1 transition-colors">
+                [ GitHub ]
+              </a>
+              <a href={portfolioData.linkedin} target="_blank" rel="noreferrer" className="text-accent-400 font-mono text-sm border-b border-accent-500/30 hover:border-accent-400 pb-1 transition-colors">
+                [ LinkedIn ]
+              </a>
+            </div>
           </div>
         </motion.div>
 
@@ -99,7 +148,8 @@ export default function AboutPage() {
                         src={hack.image} 
                         alt={hack.title}
                         width={800}
-                        height={450} 
+                        height={450}
+                        sizes="(max-width: 768px) 100vw, 50vw"
                         className="w-full h-auto border border-base-800/50 shadow-2xl shadow-accent-500/10"
                       />
                     </div>
@@ -156,6 +206,7 @@ export default function AboutPage() {
                           src={project.image} 
                           alt={project.title} 
                           fill
+                          sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
                           className="object-cover transition-transform duration-700 group-hover:scale-105"
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-base-900 to-transparent opacity-80" />

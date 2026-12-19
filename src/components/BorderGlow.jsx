@@ -1,4 +1,4 @@
-import { useRef, useCallback, useEffect } from 'react';
+import { useRef, useCallback, useEffect, useMemo } from 'react';
 import './BorderGlow.css';
 
 function parseHSL(hslStr) {
@@ -38,14 +38,49 @@ function easeInCubic(x) { return x * x * x; }
 
 function animateValue({ start = 0, end = 100, duration = 1000, delay = 0, ease = easeOutCubic, onUpdate, onEnd }) {
   const t0 = performance.now() + delay;
+  let rafId = null;
+  let cancelled = false;
+
   function tick() {
+    if (cancelled) return;
     const elapsed = performance.now() - t0;
     const t = Math.min(elapsed / duration, 1);
     onUpdate(start + (end - start) * ease(t));
-    if (t < 1) requestAnimationFrame(tick);
-    else if (onEnd) onEnd();
+    if (t < 1) {
+      rafId = requestAnimationFrame(tick);
+    } else if (onEnd) {
+      onEnd();
+    }
   }
-  setTimeout(() => requestAnimationFrame(tick), delay);
+
+  const timeoutId = setTimeout(() => {
+    if (!cancelled) rafId = requestAnimationFrame(tick);
+  }, delay);
+
+  return () => {
+    cancelled = true;
+    clearTimeout(timeoutId);
+    if (rafId !== null) cancelAnimationFrame(rafId);
+  };
+}
+
+function computeEdgeProximity(width, height, x, y) {
+  const cx = width / 2;
+  const cy = height / 2;
+  const dx = x - cx;
+  const dy = y - cy;
+  const kx = dx !== 0 ? cx / Math.abs(dx) : Infinity;
+  const ky = dy !== 0 ? cy / Math.abs(dy) : Infinity;
+  return Math.min(Math.max(1 / Math.min(kx, ky), 0), 1);
+}
+
+function computeCursorAngle(width, height, x, y) {
+  const dx = x - width / 2;
+  const dy = y - height / 2;
+  if (dx === 0 && dy === 0) return 0;
+  let degrees = Math.atan2(dy, dx) * (180 / Math.PI) + 90;
+  if (degrees < 0) degrees += 360;
+  return degrees;
 }
 
 const BorderGlow = ({
@@ -63,48 +98,38 @@ const BorderGlow = ({
   fillOpacity = 0.5,
 }) => {
   const cardRef = useRef(null);
-
-  const getCenterOfElement = useCallback((el) => {
-    const { width, height } = el.getBoundingClientRect();
-    return [width / 2, height / 2];
-  }, []);
-
-  const getEdgeProximity = useCallback((el, x, y) => {
-    const [cx, cy] = getCenterOfElement(el);
-    const dx = x - cx;
-    const dy = y - cy;
-    let kx = Infinity;
-    let ky = Infinity;
-    if (dx !== 0) kx = cx / Math.abs(dx);
-    if (dy !== 0) ky = cy / Math.abs(dy);
-    return Math.min(Math.max(1 / Math.min(kx, ky), 0), 1);
-  }, [getCenterOfElement]);
-
-  const getCursorAngle = useCallback((el, x, y) => {
-    const [cx, cy] = getCenterOfElement(el);
-    const dx = x - cx;
-    const dy = y - cy;
-    if (dx === 0 && dy === 0) return 0;
-    const radians = Math.atan2(dy, dx);
-    let degrees = radians * (180 / Math.PI) + 90;
-    if (degrees < 0) degrees += 360;
-    return degrees;
-  }, [getCenterOfElement]);
+  const pointerRafRef = useRef(null);
+  const pendingCoordsRef = useRef(null);
 
   const handlePointerMove = useCallback((e) => {
-    const card = cardRef.current;
-    if (!card) return;
+    pendingCoordsRef.current = { clientX: e.clientX, clientY: e.clientY };
+    if (pointerRafRef.current !== null) return;
 
-    const rect = card.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    pointerRafRef.current = requestAnimationFrame(() => {
+      pointerRafRef.current = null;
+      const card = cardRef.current;
+      const coords = pendingCoordsRef.current;
+      if (!card || !coords) return;
 
-    const edge = getEdgeProximity(card, x, y);
-    const angle = getCursorAngle(card, x, y);
+      const rect = card.getBoundingClientRect();
+      const x = coords.clientX - rect.left;
+      const y = coords.clientY - rect.top;
 
-    card.style.setProperty('--edge-proximity', `${(edge * 100).toFixed(3)}`);
-    card.style.setProperty('--cursor-angle', `${angle.toFixed(3)}deg`);
-  }, [getEdgeProximity, getCursorAngle]);
+      const edge = computeEdgeProximity(rect.width, rect.height, x, y);
+      const angle = computeCursorAngle(rect.width, rect.height, x, y);
+
+      card.style.setProperty('--edge-proximity', `${(edge * 100).toFixed(3)}`);
+      card.style.setProperty('--cursor-angle', `${angle.toFixed(3)}deg`);
+    });
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (pointerRafRef.current !== null) {
+        cancelAnimationFrame(pointerRafRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!animated || !cardRef.current) return;
@@ -114,20 +139,28 @@ const BorderGlow = ({
     card.classList.add('sweep-active');
     card.style.setProperty('--cursor-angle', `${angleStart}deg`);
 
-    animateValue({ duration: 500, onUpdate: v => card.style.setProperty('--edge-proximity', v) });
-    animateValue({ ease: easeInCubic, duration: 1500, end: 50, onUpdate: v => {
-      card.style.setProperty('--cursor-angle', `${(angleEnd - angleStart) * (v / 100) + angleStart}deg`);
-    }});
-    animateValue({ ease: easeOutCubic, delay: 1500, duration: 2250, start: 50, end: 100, onUpdate: v => {
-      card.style.setProperty('--cursor-angle', `${(angleEnd - angleStart) * (v / 100) + angleStart}deg`);
-    }});
-    animateValue({ ease: easeInCubic, delay: 2500, duration: 1500, start: 100, end: 0,
-      onUpdate: v => card.style.setProperty('--edge-proximity', v),
-      onEnd: () => card.classList.remove('sweep-active'),
-    });
+    const cleanups = [
+      animateValue({ duration: 500, onUpdate: v => card.style.setProperty('--edge-proximity', v) }),
+      animateValue({ ease: easeInCubic, duration: 1500, end: 50, onUpdate: v => {
+        card.style.setProperty('--cursor-angle', `${(angleEnd - angleStart) * (v / 100) + angleStart}deg`);
+      }}),
+      animateValue({ ease: easeOutCubic, delay: 1500, duration: 2250, start: 50, end: 100, onUpdate: v => {
+        card.style.setProperty('--cursor-angle', `${(angleEnd - angleStart) * (v / 100) + angleStart}deg`);
+      }}),
+      animateValue({ ease: easeInCubic, delay: 2500, duration: 1500, start: 100, end: 0,
+        onUpdate: v => card.style.setProperty('--edge-proximity', v),
+        onEnd: () => card.classList.remove('sweep-active'),
+      }),
+    ];
+
+    return () => {
+      cleanups.forEach(stop => stop());
+      card.classList.remove('sweep-active');
+    };
   }, [animated]);
 
-  const glowVars = buildGlowVars(glowColor, glowIntensity);
+  const glowVars = useMemo(() => buildGlowVars(glowColor, glowIntensity), [glowColor, glowIntensity]);
+  const gradientVars = useMemo(() => buildGradientVars(colors), [colors]);
 
   return (
     <div
@@ -142,7 +175,7 @@ const BorderGlow = ({
         '--cone-spread': coneSpread,
         '--fill-opacity': fillOpacity,
         ...glowVars,
-        ...buildGradientVars(colors),
+        ...gradientVars,
       }}
     >
       <span className="edge-light" />

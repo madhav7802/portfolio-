@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
+import { AnimatePresence, motion } from 'motion/react';
 import { mat4, quat, vec2, vec3 } from 'gl-matrix';
 import './InfiniteMenu.css';
 
@@ -450,24 +452,36 @@ class ArcballControl {
     this._rotationVelocity = 0;
     this._combinedQuat = quat.create();
 
-    canvas.addEventListener('pointerdown', e => {
+    this._onPointerDown = e => {
       vec2.set(this.pointerPos, e.clientX, e.clientY);
       vec2.copy(this.previousPointerPos, this.pointerPos);
       this.isPointerDown = true;
-    });
-    canvas.addEventListener('pointerup', () => {
+    };
+    this._onPointerUp = () => {
       this.isPointerDown = false;
-    });
-    canvas.addEventListener('pointerleave', () => {
+    };
+    this._onPointerLeave = () => {
       this.isPointerDown = false;
-    });
-    canvas.addEventListener('pointermove', e => {
+    };
+    this._onPointerMove = e => {
       if (this.isPointerDown) {
         vec2.set(this.pointerPos, e.clientX, e.clientY);
       }
-    });
+    };
+
+    canvas.addEventListener('pointerdown', this._onPointerDown, { passive: true });
+    canvas.addEventListener('pointerup', this._onPointerUp, { passive: true });
+    canvas.addEventListener('pointerleave', this._onPointerLeave, { passive: true });
+    canvas.addEventListener('pointermove', this._onPointerMove, { passive: true });
 
     canvas.style.touchAction = 'none';
+  }
+
+  destroy() {
+    this.canvas.removeEventListener('pointerdown', this._onPointerDown);
+    this.canvas.removeEventListener('pointerup', this._onPointerUp);
+    this.canvas.removeEventListener('pointerleave', this._onPointerLeave);
+    this.canvas.removeEventListener('pointermove', this._onPointerMove);
   }
 
   update(deltaTime, targetFrameDuration = 16) {
@@ -576,6 +590,20 @@ class InfiniteGridMenu {
   #deltaTime = 0;
   #deltaFrames = 0;
   #frames = 0;
+  #rafId = null;
+  #destroyed = false;
+  #lastActiveItemIndex = -1;
+  #tmpPos = vec3.create();
+  #tmpNegPos = vec3.create();
+  #tmpScaleVec = vec3.create();
+  #tmpMatrix = mat4.create();
+  #tmpTransMat = mat4.create();
+  #tmpTargetMat = mat4.create();
+  #tmpScaleMat = mat4.create();
+  #tmpOffsetMat = mat4.create();
+  #originVec = vec3.fromValues(0, 0, 0);
+  #upVec = vec3.fromValues(0, 1, 0);
+  #offsetVec = vec3.fromValues(0, 0, -2);
 
   camera = {
     matrix: mat4.create(),
@@ -604,8 +632,24 @@ class InfiniteGridMenu {
     this.onMovementChange = onMovementChange || (() => {});
     this.scaleFactor = scale;
     this.camera.position[2] = 3 * scale;
+    this.#offsetVec[2] = -this.SPHERE_RADIUS;
+    this.#onVisibilityChange = () => {
+      if (this.#destroyed) return;
+      if (document.hidden) {
+        if (this.#rafId !== null) {
+          cancelAnimationFrame(this.#rafId);
+          this.#rafId = null;
+        }
+      } else if (this.#rafId === null) {
+        this.#time = performance.now();
+        this.#rafId = requestAnimationFrame(t => this.run(t));
+      }
+    };
+    document.addEventListener('visibilitychange', this.#onVisibilityChange);
     this.#init(onInit);
   }
+
+  #onVisibilityChange;
 
   resize() {
     this.viewportSize = vec2.set(this.viewportSize || vec2.create(), this.canvas.clientWidth, this.canvas.clientHeight);
@@ -620,7 +664,11 @@ class InfiniteGridMenu {
   }
 
   run(time = 0) {
-    this.#deltaTime = Math.min(32, time - this.#time);
+    if (this.#destroyed || document.hidden) {
+      this.#rafId = null;
+      return;
+    }
+    this.#deltaTime = Math.min(32, Math.max(0, time - this.#time));
     this.#time = time;
     this.#deltaFrames = this.#deltaTime / this.TARGET_FRAME_DURATION;
     this.#frames += this.#deltaFrames;
@@ -628,7 +676,24 @@ class InfiniteGridMenu {
     this.#animate(this.#deltaTime);
     this.#render();
 
-    requestAnimationFrame(t => this.run(t));
+    this.#rafId = requestAnimationFrame(t => this.run(t));
+  }
+
+  destroy() {
+    this.#destroyed = true;
+    document.removeEventListener('visibilitychange', this.#onVisibilityChange);
+    if (this.#rafId !== null) {
+      cancelAnimationFrame(this.#rafId);
+      this.#rafId = null;
+    }
+    this.control?.destroy();
+    const gl = this.gl;
+    if (gl) {
+      if (this.tex) gl.deleteTexture(this.tex);
+      if (this.discInstances?.buffer) gl.deleteBuffer(this.discInstances.buffer);
+      if (this.discVAO) gl.deleteVertexArray(this.discVAO);
+      if (this.discProgram) gl.deleteProgram(this.discProgram);
+    }
   }
 
   #init(onInit) {
@@ -767,20 +832,29 @@ class InfiniteGridMenu {
     const gl = this.gl;
     this.control.update(deltaTime, this.TARGET_FRAME_DURATION);
 
-    let positions = this.instancePositions.map(p => vec3.transformQuat(vec3.create(), p, this.control.orientation));
     const scale = 0.25;
     const SCALE_INTENSITY = 0.6;
-    positions.forEach((p, ndx) => {
+    const orientation = this.control.orientation;
+    const offsetMat = mat4.fromTranslation(this.#tmpOffsetMat, this.#offsetVec);
+
+    for (let ndx = 0; ndx < this.instancePositions.length; ndx++) {
+      const p = vec3.transformQuat(this.#tmpPos, this.instancePositions[ndx], orientation);
       const s = (Math.abs(p[2]) / this.SPHERE_RADIUS) * SCALE_INTENSITY + (1 - SCALE_INTENSITY);
       const finalScale = s * scale;
-      const matrix = mat4.create();
-      mat4.multiply(matrix, matrix, mat4.fromTranslation(mat4.create(), vec3.negate(vec3.create(), p)));
-      mat4.multiply(matrix, matrix, mat4.targetTo(mat4.create(), [0, 0, 0], p, [0, 1, 0]));
-      mat4.multiply(matrix, matrix, mat4.fromScaling(mat4.create(), [finalScale, finalScale, finalScale]));
-      mat4.multiply(matrix, matrix, mat4.fromTranslation(mat4.create(), [0, 0, -this.SPHERE_RADIUS]));
 
-      mat4.copy(this.discInstances.matrices[ndx], matrix);
-    });
+      vec3.negate(this.#tmpNegPos, p);
+      vec3.set(this.#tmpScaleVec, finalScale, finalScale, finalScale);
+
+      mat4.fromTranslation(this.#tmpTransMat, this.#tmpNegPos);
+      mat4.targetTo(this.#tmpTargetMat, this.#originVec, p, this.#upVec);
+      mat4.fromScaling(this.#tmpScaleMat, this.#tmpScaleVec);
+
+      mat4.multiply(this.#tmpMatrix, this.#tmpTransMat, this.#tmpTargetMat);
+      mat4.multiply(this.#tmpMatrix, this.#tmpMatrix, this.#tmpScaleMat);
+      mat4.multiply(this.#tmpMatrix, this.#tmpMatrix, offsetMat);
+
+      mat4.copy(this.discInstances.matrices[ndx], this.#tmpMatrix);
+    }
 
     gl.bindBuffer(gl.ARRAY_BUFFER, this.discInstances.buffer);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.discInstances.matricesArray);
@@ -874,7 +948,10 @@ class InfiniteGridMenu {
     if (!this.control.isPointerDown) {
       const nearestVertexIndex = this.#findNearestVertexIndex();
       const itemIndex = nearestVertexIndex % Math.max(1, this.items.length);
-      this.onActiveItemChange(itemIndex);
+      if (itemIndex !== this.#lastActiveItemIndex) {
+        this.#lastActiveItemIndex = itemIndex;
+        this.onActiveItemChange(itemIndex);
+      }
       const snapDirection = vec3.normalize(vec3.create(), this.#getVertexWorldPosition(nearestVertexIndex));
       this.control.snapTargetDirection = snapDirection;
     } else {
@@ -918,27 +995,78 @@ const defaultItems = [
   }
 ];
 
-import { useRouter } from 'next/navigation';
-
 export default function InfiniteMenu({ items = [], scale = 1.0 }) {
   const canvasRef = useRef(null);
   const [activeItem, setActiveItem] = useState(null);
+  const [activeIndex, setActiveIndex] = useState(0);
   const [isMoving, setIsMoving] = useState(false);
+  const [connectingItem, setConnectingItem] = useState(null);
+  const connectTimerRef = useRef(null);
+  const pointerDownPosRef = useRef(null);
+  const isMovingRef = useRef(false);
+  const activeItemRef = useRef(null);
   const router = useRouter();
+
+  const itemCount = items.length || defaultItems.length;
+
+  useEffect(() => {
+    isMovingRef.current = isMoving;
+  }, [isMoving]);
+
+  useEffect(() => {
+    activeItemRef.current = activeItem;
+  }, [activeItem]);
+
+  useEffect(() => {
+    return () => {
+      if (connectTimerRef.current) {
+        clearTimeout(connectTimerRef.current);
+      }
+    };
+  }, []);
+
+  const triggerConnect = useCallback(
+    (itemToOpen) => {
+      const target = itemToOpen || activeItemRef.current;
+      if (!target?.link || connectTimerRef.current) return;
+
+      setConnectingItem(target);
+      connectTimerRef.current = setTimeout(() => {
+        connectTimerRef.current = null;
+        const link = target.link;
+        if (link.startsWith('http') || link.startsWith('mailto:')) {
+          window.open(link, '_blank', 'noopener,noreferrer');
+          setConnectingItem(null);
+        } else if (link.startsWith('#')) {
+          setConnectingItem(null);
+          if (link === '#') return;
+          const element = document.querySelector(link);
+          if (element) {
+            element.scrollIntoView({ behavior: 'smooth' });
+          }
+        } else {
+          router.push(link);
+        }
+      }, 560);
+    },
+    [router]
+  );
 
   useEffect(() => {
     const canvas = canvasRef.current;
     let sketch;
+    const list = items.length ? items : defaultItems;
 
     const handleActiveItem = index => {
-      const itemIndex = index % items.length;
-      setActiveItem(items[itemIndex]);
+      const itemIndex = index % list.length;
+      setActiveIndex(itemIndex);
+      setActiveItem(list[itemIndex]);
     };
 
     if (canvas) {
       sketch = new InfiniteGridMenu(
         canvas,
-        items.length ? items : defaultItems,
+        list,
         handleActiveItem,
         setIsMoving,
         sk => sk.run(),
@@ -952,44 +1080,150 @@ export default function InfiniteMenu({ items = [], scale = 1.0 }) {
       }
     };
 
-    window.addEventListener('resize', handleResize);
+    window.addEventListener('resize', handleResize, { passive: true });
     handleResize();
 
     return () => {
       window.removeEventListener('resize', handleResize);
+      if (sketch) {
+        sketch.destroy();
+      }
     };
   }, [items, scale]);
 
-  const handleButtonClick = () => {
-    if (!activeItem?.link) return;
-    if (activeItem.link.startsWith('http') || activeItem.link.startsWith('mailto:')) {
-      window.open(activeItem.link, '_blank');
-    } else if (activeItem.link.startsWith('#')) {
-      if (activeItem.link === '#') return; // Prevent invalid selector error
-      const element = document.querySelector(activeItem.link);
-      if (element) {
-        element.scrollIntoView({ behavior: 'smooth' });
-      }
-    } else {
-      router.push(activeItem.link);
+  const handleCanvasPointerDown = (e) => {
+    pointerDownPosRef.current = { x: e.clientX, y: e.clientY };
+  };
+
+  const handleCanvasPointerUp = (e) => {
+    const start = pointerDownPosRef.current;
+    pointerDownPosRef.current = null;
+    if (!start || isMovingRef.current || connectingItem) return;
+
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    if (Math.hypot(dx, dy) > 6) return;
+
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const maxClickRadius = Math.min(rect.width, rect.height) * 0.28;
+    if (Math.hypot(e.clientX - cx, e.clientY - cy) <= maxClickRadius) {
+      triggerConnect(activeItemRef.current);
     }
   };
 
+  const formattedIndex = String(activeIndex + 1).padStart(2, '0');
+  const formattedTotal = String(itemCount).padStart(2, '0');
+
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100%' }}>
-      <canvas id="infinite-grid-menu-canvas" ref={canvasRef} />
+    <div className={`infinite-menu-container ${connectingItem ? 'is-connecting' : ''}`}>
+      <div className="infinite-menu-backdrop" aria-hidden="true" />
+      <div className="infinite-menu-hint font-mono" aria-hidden="true">
+        <span className="infinite-menu-hint-dot" />
+        <span>DRAG TO ORBIT · CLICK CARD TO CONNECT</span>
+      </div>
+
+      <canvas
+        id="infinite-grid-menu-canvas"
+        ref={canvasRef}
+        onPointerDown={handleCanvasPointerDown}
+        onPointerUp={handleCanvasPointerUp}
+      />
 
       {activeItem && (
         <>
-          <h2 className={`face-title ${isMoving ? 'inactive' : 'active'}`}>{activeItem.title}</h2>
-
-          <p className={`face-description ${isMoving ? 'inactive' : 'active'}`}> {activeItem.description}</p>
-
-          <div onClick={handleButtonClick} className={`action-button ${isMoving ? 'inactive' : 'active'}`}>
-            <p className="action-button-icon">&#x2197;</p>
+          <div className={`face-title ${isMoving || connectingItem ? 'inactive' : 'active'}`}>
+            <span className="face-eyebrow font-mono">
+              {formattedIndex} / {formattedTotal} {'//'} NODE
+            </span>
+            <h2 className="face-heading">{activeItem.title}</h2>
+            <span className="face-accent-bar" aria-hidden="true" />
           </div>
+
+          <p className={`face-description ${isMoving || connectingItem ? 'inactive' : 'active'}`}>
+            {activeItem.description}
+          </p>
+
+          <button
+            type="button"
+            onClick={() => triggerConnect(activeItem)}
+            aria-label={`Connect to ${activeItem.title}`}
+            className={`action-button ${isMoving || connectingItem ? 'inactive' : 'active'}`}
+          >
+            <span className="action-button-ring" aria-hidden="true" />
+            <span className="action-button-icon">&#x2197;</span>
+          </button>
         </>
       )}
+
+      {/* Card Connect Transition Animation Overlay */}
+      <AnimatePresence>
+        {connectingItem && (
+          <motion.div
+            key="card-connect-overlay"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="connect-overlay"
+            aria-live="polite"
+          >
+            {/* Expanding Shockwave Rings */}
+            <motion.div
+              initial={{ scale: 0.45, opacity: 0.9 }}
+              animate={{ scale: 2.3, opacity: 0 }}
+              transition={{ duration: 0.56, ease: [0.16, 1, 0.3, 1] }}
+              className="connect-ring connect-ring-outer"
+            />
+            <motion.div
+              initial={{ scale: 0.65, opacity: 1 }}
+              animate={{ scale: 1.5, opacity: 0.15 }}
+              transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+              className="connect-ring connect-ring-inner"
+            />
+
+            {/* Connecting Signal Beams */}
+            <motion.div
+              initial={{ scaleX: 0, opacity: 0 }}
+              animate={{ scaleX: 1, opacity: 1 }}
+              transition={{ duration: 0.36, ease: "easeOut" }}
+              className="connect-beam-h"
+            />
+            <motion.div
+              initial={{ scaleY: 0, opacity: 0 }}
+              animate={{ scaleY: 1, opacity: 1 }}
+              transition={{ duration: 0.36, ease: "easeOut" }}
+              className="connect-beam-v"
+            />
+
+            {/* Center Node Status HUD */}
+            <motion.div
+              initial={{ scale: 0.88, opacity: 0, y: 8 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              transition={{ duration: 0.25, ease: "easeOut" }}
+              className="connect-hud"
+            >
+              <span className="connect-hud-eyebrow font-mono">
+                ESTABLISHING CONNECTION {'//'} NODE {formattedIndex}
+              </span>
+              <span className="connect-hud-title font-heading">
+                {connectingItem.title}
+              </span>
+              <div className="connect-progress-track">
+                <motion.div
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: 1 }}
+                  transition={{ duration: 0.5, ease: "easeInOut" }}
+                  className="connect-progress-fill"
+                />
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
