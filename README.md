@@ -4,12 +4,12 @@
 
 A highly interactive, 3D developer portfolio built to showcase my background in software engineering, backend development, and Generative AI. The application focuses on delivering a premium, sci-fi aesthetic through modern web technologies, fluid simulations, and immersive animations.
 
-## 🚀 Live Portfolio & Deployment
+## 🚀 Live Demo & Deployment
+
+- **Live Portfolio:** [https://portfolio-bice-delta-puut41i2cl.vercel.app](https://portfolio-bice-delta-puut41i2cl.vercel.app)
+- **Repository:** [github.com/madhav7802/portfolio-](https://github.com/madhav7802/portfolio-)
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fmadhav7802%2Fportfolio-)
-
-- **Repository:** [github.com/madhav7802/portfolio-](https://github.com/madhav7802/portfolio-)
-- **1-Click Live Preview:** Click **Deploy with Vercel** above to launch and share a live URL directly from this repo (once deployed, replace this line with your `https://<your-site>.vercel.app` link).
 
 ## ✨ Key Features
 - **Interactive 3D Hero & Boarding Pass Unlock**: Features an interactive Spline 3D scene where connecting the Boarding Pass unlocks the **Achievements & Gallery** (`CircularGallery`) modal.
