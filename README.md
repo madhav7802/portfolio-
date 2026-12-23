@@ -4,25 +4,31 @@
 
 A highly interactive, 3D developer portfolio built to showcase my background in software engineering, backend development, and Generative AI. The application focuses on delivering a premium, sci-fi aesthetic through modern web technologies, fluid simulations, and immersive animations.
 
-## 🚀 Live Demo
-*(Add your Vercel/Netlify deployment link here once deployed)*
+## 🚀 Live Portfolio & Deployment
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fmadhav7802%2Fportfolio-)
+
+- **Repository:** [github.com/madhav7802/portfolio-](https://github.com/madhav7802/portfolio-)
+- **1-Click Live Preview:** Click **Deploy with Vercel** above to launch and share a live URL directly from this repo (once deployed, replace this line with your `https://<your-site>.vercel.app` link).
 
 ## ✨ Key Features
-- **Immersive 3D Navigation**: Features an interactive infinite scrolling menu built with Spline and Three.js.
-- **Fluid WebGL Simulations**: Integrates real-time, interactive fluid dynamics (`SplashCursor`) and light pillars (`LightPillar`) for a highly engaging user experience.
-- **Dynamic Content**: Career timelines, certifications, and featured projects are dynamically rendered from a centralized configuration file.
-- **Modern Tech Stack**: Built from the ground up for speed, SEO, and responsiveness using the latest React and Next.js features.
+- **Interactive 3D Hero & Boarding Pass Unlock**: Features an interactive Spline 3D scene where connecting the Boarding Pass unlocks the **Achievements & Gallery** (`CircularGallery`) modal.
+- **Immersive 3D Navigation**: Features an interactive `InfiniteMenu` sphere with a **Card Connect** transition animation linking to **About Me**, **Career Journey**, **LinkedIn**, **GitHub**, and **Let's Connect**.
+- **Fluid WebGL & Interactive Shaders**: Integrates real-time fluid dynamics (`SplashCursor`), `FloatingLines`, `LightPillar`, `ChromaGrid`, and `BorderGlow`.
+- **Dynamic Content**: Career timelines, projects, and profile links are dynamically rendered from a centralized configuration file.
+- **Modern Tech Stack**: Built from the ground up for speed, SEO, and responsiveness using React 19 and Next.js App Router.
 
 ## 🛠️ Technology Stack
-- **Framework**: Next.js (App Router)
+- **Framework**: Next.js 16 (App Router)
 - **Library**: React 19
 - **Styling**: Tailwind CSS v4, Vanilla CSS
-- **Animations**: Framer Motion, Spline, Three.js
+- **Animations & 3D**: Motion, GSAP, Spline, Three.js, OGL, gl-matrix
 - **Language**: TypeScript / JavaScript
 
 ## 📁 Project Structure
-- `/src/app` - Next.js routing (Home, Career, About pages).
-- `/src/components` - Reusable UI components (BorderGlow, SplashCursor, LightPillar).
+- `/src/app` - Next.js routes (`/`, `/about`, `/career`, `/projects`, `/achievements`, `/contact`).
+- `/src/components` - Reusable UI and WebGL components (`InfiniteMenu`, `AchievementsModal`, `ChromaGrid`, `CircularGallery`, `FloatingLines`, `BorderGlow`, `SplashCursor`, `LightPillar`, `TrueFocus`).
+- `/src/sections` - Page sections (`Hero`, `About`, `Contact`).
 - `/src/data` - Centralized portfolio content (`config.ts`).
 - `/public` - Static assets and images.
 
@@ -30,8 +36,8 @@ A highly interactive, 3D developer portfolio built to showcase my background in 
 
 1. Clone the repository:
 ```bash
-git clone https://github.com/madhav7802/portfolio.git
-cd portfolio
+git clone https://github.com/madhav7802/portfolio-.git
+cd portfolio-
 ```
 
 2. Install dependencies:
