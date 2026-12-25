@@ -5,11 +5,14 @@ import Link from "next/link";
 import Image from "next/image";
 import { motion } from "motion/react";
 import { portfolioData } from "@/data/config";
+import { useGitHubProjects } from "@/hooks/useGitHubProjects";
 import BorderGlow from "@/components/BorderGlow";
 import SplashCursor from "@/components/SplashCursor";
 import FloatingLines from "@/components/FloatingLines";
 
 export default function AboutPage() {
+  const projects = useGitHubProjects();
+
   return (
     <main className="min-h-screen bg-base-950 text-base-100 overflow-x-hidden relative selection:bg-accent-500/30">
       {/* FloatingLines Background */}
@@ -174,7 +177,7 @@ export default function AboutPage() {
         )}
 
         {/* Featured Projects */}
-        {portfolioData.projects && portfolioData.projects.length > 0 && (
+        {projects.length > 0 && (
           <div className="mb-32">
             <motion.div
               initial={{ opacity: 0, y: 30 }}
@@ -182,12 +185,22 @@ export default function AboutPage() {
               viewport={{ once: true }}
               transition={{ duration: 0.8 }}
             >
-              <h2 className="text-2xl md:text-3xl font-heading font-bold text-white mb-8 uppercase tracking-wider text-center md:text-left">
-                Featured Projects
-              </h2>
+              <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 text-center md:text-left">
+                <h2 className="text-2xl md:text-3xl font-heading font-bold text-white uppercase tracking-wider">
+                  Featured Projects
+                </h2>
+                <a
+                  href={portfolioData.github}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-mono text-xs text-accent-400 hover:text-sky-400 uppercase tracking-widest transition-colors"
+                >
+                  github.com/{portfolioData.githubUsername} ↗
+                </a>
+              </div>
               
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                {portfolioData.projects.map((project) => (
+                {projects.map((project) => (
                   <BorderGlow
                     key={project.id}
                     edgeSensitivity={20}
@@ -225,14 +238,26 @@ export default function AboutPage() {
                             </span>
                           ))}
                         </div>
-                        <a 
-                          href={project.link} 
-                          target="_blank" 
-                          rel="noreferrer"
-                          className="mt-auto font-mono text-xs text-white border border-base-700 hover:border-accent-500 hover:text-accent-400 py-3 px-4 text-center transition-colors uppercase tracking-widest"
-                        >
-                          View Project ↗
-                        </a>
+                        <div className="mt-auto flex gap-2">
+                          <a 
+                            href={project.link} 
+                            target="_blank" 
+                            rel="noreferrer"
+                            className="flex-1 font-mono text-xs text-white border border-base-700 hover:border-accent-500 hover:text-accent-400 py-3 px-4 text-center transition-colors uppercase tracking-widest"
+                          >
+                            View Repo ↗
+                          </a>
+                          {project.liveUrl && (
+                            <a 
+                              href={project.liveUrl} 
+                              target="_blank" 
+                              rel="noreferrer"
+                              className="font-mono text-xs text-sky-400 border border-sky-500/40 hover:border-sky-400 hover:text-white py-3 px-4 text-center transition-colors uppercase tracking-widest"
+                            >
+                              Live ↗
+                            </a>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </BorderGlow>

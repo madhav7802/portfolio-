@@ -3,7 +3,7 @@
 import React, { useMemo } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
-import { portfolioData } from "@/data/config";
+import { useGitHubProjects } from "@/hooks/useGitHubProjects";
 import BorderGlow from "@/components/BorderGlow";
 import SplashCursor from "@/components/SplashCursor";
 import ChromaGrid from "@/components/ChromaGrid";
@@ -17,9 +17,11 @@ const CARD_THEMES = [
 ];
 
 export default function ProjectsPage() {
+  const projects = useGitHubProjects();
+
   const gridItems = useMemo(
     () =>
-      portfolioData.projects.map((p, i) => {
+      projects.map((p, i) => {
         const theme = CARD_THEMES[i % CARD_THEMES.length];
         return {
           image: p.image,
@@ -28,10 +30,10 @@ export default function ProjectsPage() {
           handle: p.tags.slice(0, 2).join(" · "),
           borderColor: theme.border,
           gradient: theme.grad,
-          url: p.link,
+          url: p.liveUrl || p.link,
         };
       }),
-    []
+    [projects]
   );
 
   return (
