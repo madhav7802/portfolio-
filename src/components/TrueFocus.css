@@ -16,6 +16,7 @@
   line-height: 1.15;
   font-weight: 900;
   cursor: pointer;
+  transform: translateZ(0);
   transition:
     filter 0.3s ease,
     color 0.3s ease;

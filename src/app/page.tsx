@@ -82,15 +82,18 @@ export default function Home() {
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-start overflow-hidden bg-base-950 relative">
-      <SplashCursor 
-        RAINBOW_MODE={false} 
-        COLOR="#ffffff" 
-        BACK_COLOR={{ r: 0, g: 0, b: 0 }} 
-        DYE_RESOLUTION={256}
-        PRESSURE_ITERATIONS={12}
-        DENSITY_DISSIPATION={4.5} 
-        VELOCITY_DISSIPATION={2.5}
-      />
+      {currentPage === 2 && !showAchievements && (
+        <SplashCursor
+          RAINBOW_MODE={false}
+          COLOR="#ffffff"
+          BACK_COLOR={{ r: 0, g: 0, b: 0 }}
+          SIM_RESOLUTION={32}
+          DYE_RESOLUTION={192}
+          PRESSURE_ITERATIONS={8}
+          DENSITY_DISSIPATION={4.5}
+          VELOCITY_DISSIPATION={2.5}
+        />
+      )}
       <AnimatePresence mode="wait">
         {currentPage === 1 && (
           <motion.div

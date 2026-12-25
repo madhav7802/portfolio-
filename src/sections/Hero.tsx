@@ -30,6 +30,7 @@ export default function Hero({
   isAchievementsOpen?: boolean;
 }) {
   const splineRef = useRef<Application | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const boardingGroupRef = useRef<SPEObject | null>(null);
   const initialStateRef = useRef<string | number | undefined>(undefined);
   const initialPosRef = useRef<{ x: number; y: number; z: number } | null>(null);
@@ -143,9 +144,18 @@ export default function Hero({
       }
     };
 
+    const handleResize = () => {
+      const app = splineRef.current;
+      const container = containerRef.current;
+      if (!app || !container) return;
+      app.setSize(container.clientWidth, container.clientHeight);
+    };
+
     document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("resize", handleResize, { passive: true });
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("resize", handleResize);
       if (openTimerRef.current) {
         clearTimeout(openTimerRef.current);
         openTimerRef.current = null;
@@ -166,6 +176,7 @@ export default function Hero({
     <section className="relative w-full h-screen overflow-hidden bg-black text-white">
       {/* Background Spline 3D Model */}
       <div
+        ref={containerRef}
         className="absolute inset-0 z-0"
         style={{
           clipPath: 'polygon(0 0, 100% 0, 100% calc(100% - 60px), calc(100% - 160px) calc(100% - 60px), calc(100% - 160px) 100%, 0 100%)'
@@ -190,6 +201,18 @@ export default function Hero({
           }}
           onLoad={(app) => {
             splineRef.current = app;
+            const internalApp = app as Application & {
+              _renderer?: { setPixelRatio?: (ratio: number) => void };
+            };
+            internalApp._renderer?.setPixelRatio?.(1);
+            const container = containerRef.current;
+            if (container && container.clientWidth > 1 && container.clientHeight > 0) {
+              const w = container.clientWidth;
+              const h = container.clientHeight;
+              // Toggle size by 1px so Spline's internal setSize guard updates backing buffers to 1x DPR
+              app.setSize(w - 1, h);
+              app.setSize(w, h);
+            }
             const group =
               app.findObjectByName("Group 3") ??
               app.findObjectById(BOARDING_PASS_GROUP_ID) ??
@@ -211,7 +234,7 @@ export default function Hero({
 
       {/* Boarding Pass Hint Pill */}
       <div
-        className="hidden lg:inline-flex items-center gap-2.5 absolute top-8 right-8 z-20 px-3.5 py-2 bg-base-950/70 backdrop-blur-md border border-white/10 font-mono text-[11px] tracking-[0.2em] text-base-300 uppercase pointer-events-none"
+        className="hidden lg:inline-flex items-center gap-2.5 absolute top-8 right-8 z-20 px-3.5 py-2 bg-base-950/85 border border-white/10 font-mono text-[11px] tracking-[0.2em] text-base-300 uppercase pointer-events-none"
         aria-hidden="true"
       >
         <span className="inline-block h-1.5 w-1.5 rounded-full bg-amber-400 shadow-[0_0_10px_#fbbf24]" />
