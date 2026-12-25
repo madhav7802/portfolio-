@@ -31,18 +31,20 @@ const TrueFocus = ({
   }, [currentIndex]);
 
   const measureRects = useCallback(() => {
-    if (!containerRef.current) return;
-    const parentRect = containerRef.current.getBoundingClientRect();
+    const container = containerRef.current;
+    if (!container) return;
+
     wordRectsRef.current = wordRefs.current.slice(0, words.length).map((el) => {
       if (!el) return { x: 0, y: 0, width: 0, height: 0 };
-      const r = el.getBoundingClientRect();
+      // Use offset* metrics so CSS transforms (e.g. scale()) on ancestors never skew coordinates
       return {
-        x: r.left - parentRect.left,
-        y: r.top - parentRect.top,
-        width: r.width,
-        height: r.height,
+        x: el.offsetLeft,
+        y: el.offsetTop,
+        width: el.offsetWidth,
+        height: el.offsetHeight,
       };
     });
+
     const idx = currentIndexRef.current;
     if (idx !== null && idx >= 0 && wordRectsRef.current[idx]) {
       setFocusRect(wordRectsRef.current[idx]);
@@ -51,12 +53,32 @@ const TrueFocus = ({
 
   useEffect(() => {
     measureRects();
+    let cancelled = false;
+
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (!cancelled) measureRects();
+      });
+    }
+
     const container = containerRef.current;
-    if (!container || typeof ResizeObserver === 'undefined') return;
+    if (!container || typeof ResizeObserver === 'undefined') {
+      return () => {
+        cancelled = true;
+      };
+    }
+
     const observer = new ResizeObserver(measureRects);
     observer.observe(container);
-    return () => observer.disconnect();
-  }, [measureRects]);
+    wordRefs.current.slice(0, words.length).forEach((el) => {
+      if (el) observer.observe(el);
+    });
+
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+    };
+  }, [measureRects, words.length]);
 
   useEffect(() => {
     if (!manualMode) {
@@ -112,15 +134,17 @@ const TrueFocus = ({
 
       <motion.div
         className="focus-frame"
+        initial={false}
         animate={{
           x: focusRect.x,
           y: focusRect.y,
           width: focusRect.width,
           height: focusRect.height,
-          opacity: currentIndex >= 0 ? 1 : 0
+          opacity: currentIndex >= 0 && focusRect.width > 0 ? 1 : 0
         }}
         transition={{
-          duration: animationDuration
+          duration: animationDuration,
+          ease: [0.22, 1, 0.36, 1]
         }}
         style={{
           '--border-color': borderColor,

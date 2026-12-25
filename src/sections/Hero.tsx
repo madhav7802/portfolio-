@@ -211,7 +211,7 @@ export default function Hero({
 
       {/* Boarding Pass Hint Pill */}
       <div
-        className="hidden sm:inline-flex items-center gap-2.5 absolute top-8 right-8 z-20 px-3.5 py-2 bg-base-950/70 backdrop-blur-md border border-white/10 font-mono text-[11px] tracking-[0.2em] text-base-300 uppercase pointer-events-none"
+        className="hidden lg:inline-flex items-center gap-2.5 absolute top-8 right-8 z-20 px-3.5 py-2 bg-base-950/70 backdrop-blur-md border border-white/10 font-mono text-[11px] tracking-[0.2em] text-base-300 uppercase pointer-events-none"
         aria-hidden="true"
       >
         <span className="inline-block h-1.5 w-1.5 rounded-full bg-amber-400 shadow-[0_0_10px_#fbbf24]" />
@@ -229,8 +229,8 @@ export default function Hero({
       />
 
       {/* Animated Portfolio Name (TrueFocus) */}
-      <div className="absolute top-6 left-6 md:top-8 md:left-8 z-20 pointer-events-none scale-50 md:scale-75 origin-top-left font-heading font-black tracking-tight">
-        <div className="mb-2 flex items-center gap-2 font-mono text-xs tracking-[0.28em] text-accent-300/90 uppercase">
+      <div className="absolute top-6 left-6 md:top-8 md:left-8 z-20 pointer-events-none max-w-[calc(100vw-3rem)] sm:max-w-[58vw] font-heading font-black tracking-tight">
+        <div className="mb-3 flex items-center gap-2 font-mono text-[10px] md:text-xs tracking-[0.26em] text-accent-300/90 uppercase">
           <span className="inline-block h-1.5 w-1.5 rounded-full bg-sky-400 shadow-[0_0_10px_#38bdf8]" />
           <span>Interactive Engineering Portfolio</span>
         </div>
@@ -240,8 +240,8 @@ export default function Hero({
           blurAmount={5}
           borderColor="#ffffff"
           glowColor="rgba(255, 255, 255, 0.4)"
-          animationDuration={1.5}
-          pauseBetweenAnimations={0.5}
+          animationDuration={0.5}
+          pauseBetweenAnimations={1.4}
         />
       </div>
 
